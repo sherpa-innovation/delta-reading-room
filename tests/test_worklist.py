@@ -38,7 +38,8 @@ def test_a_claim_needs_a_radiologist():
         claim(_study("A"), " ", NOW)
 
 
-def test_a_stat_study_is_late_only_after_fifteen_minutes_ac1_ac5_ac10():
+# AC-1, AC-5, AC-10: STAT's 15-minute target, strict `>`, boundary just-under/at/over.
+def test_a_stat_study_is_late_only_after_fifteen_minutes():
     just_under = _study("A", Priority.STAT, minutes_ago=14)
     exactly_at = _study("A", Priority.STAT, minutes_ago=15)
     just_over = _study("A", Priority.STAT, minutes_ago=16)
@@ -47,7 +48,8 @@ def test_a_stat_study_is_late_only_after_fifteen_minutes_ac1_ac5_ac10():
     assert late([just_over], NOW) == [(just_over, timedelta(minutes=1))]
 
 
-def test_an_urgent_study_is_late_only_after_an_hour_ac1_ac5_ac10():
+# AC-1, AC-5, AC-10: URGENT's 60-minute target, strict `>`, boundary just-under/at/over.
+def test_an_urgent_study_is_late_only_after_an_hour():
     just_under = _study("A", Priority.URGENT, minutes_ago=59)
     exactly_at = _study("A", Priority.URGENT, minutes_ago=60)
     just_over = _study("A", Priority.URGENT, minutes_ago=61)
@@ -56,7 +58,8 @@ def test_an_urgent_study_is_late_only_after_an_hour_ac1_ac5_ac10():
     assert late([just_over], NOW) == [(just_over, timedelta(minutes=1))]
 
 
-def test_a_routine_study_is_late_only_after_a_day_ac1_ac5_ac10():
+# AC-1, AC-5, AC-10: ROUTINE's 24-hour target, strict `>`, boundary just-under/at/over.
+def test_a_routine_study_is_late_only_after_a_day():
     just_under = _study("A", Priority.ROUTINE, minutes_ago=1439)
     exactly_at = _study("A", Priority.ROUTINE, minutes_ago=1440)
     just_over = _study("A", Priority.ROUTINE, minutes_ago=1441)
@@ -65,7 +68,9 @@ def test_a_routine_study_is_late_only_after_a_day_ac1_ac5_ac10():
     assert late([just_over], NOW) == [(just_over, timedelta(minutes=1))]
 
 
-def test_a_live_claimed_study_can_still_be_late_ac2_ac3_ac8():
+# AC-2, AC-3, AC-8: claim state is ignored; a live-claimed, unread study is still late
+# when the caller's full study list is passed in, not `ordered()`'s filtered output.
+def test_a_live_claimed_study_can_still_be_late():
     study = _study(
         "A",
         Priority.STAT,
@@ -77,7 +82,9 @@ def test_a_live_claimed_study_can_still_be_late_ac2_ac3_ac8():
     assert late([study], NOW) == [(study, timedelta(minutes=5))]
 
 
-def test_late_studies_are_sorted_worst_first_then_worklist_order_ac4_ac11():
+# AC-4, AC-11: most-overdue first; ties on overdue amount keep `ordered()`'s own order
+# (higher priority first).
+def test_late_studies_are_sorted_worst_first_then_worklist_order():
     a = _study("A", Priority.STAT, minutes_ago=20)
     b = _study("B", Priority.URGENT, minutes_ago=65)
     c = _study("C", Priority.STAT, minutes_ago=100)
@@ -91,14 +98,18 @@ def test_late_studies_are_sorted_worst_first_then_worklist_order_ac4_ac11():
     ]
 
 
-def test_a_priority_without_a_target_raises_ac1_ac9(monkeypatch):
+# AC-1, AC-9: a priority with no entry in the targets mapping raises `ValueError`
+# naming the unrecognised priority, rather than being read as not late.
+def test_a_priority_without_a_target_raises(monkeypatch):
     monkeypatch.delitem(READING_TARGETS, Priority.URGENT)
     study = _study("A", Priority.URGENT, minutes_ago=90)
     with pytest.raises(ValueError, match="URGENT"):
         late([study], NOW)
 
 
-def test_late_does_not_mask_a_timezone_mismatch_ac12():
+# AC-12: a time-zone-awareness mismatch between `now` and `received_at` raises
+# `TypeError`, unmodified and uncaught, the same as `Study.claimed`.
+def test_late_does_not_mask_a_timezone_mismatch():
     aware_now = NOW.replace(tzinfo=UTC)
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
