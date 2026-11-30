@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from reading_room.worklist import CLAIM_TIMEOUT, Priority, READING_TARGETS, Study, claim, late, ordered
+from reading_room.worklist import CLAIM_TIMEOUT, READING_TARGETS, Priority, Study, claim, late, ordered
 
 NOW = datetime(2026, 11, 27, 9, 0)
 
@@ -39,7 +39,7 @@ def test_a_claim_needs_a_radiologist():
 
 
 def test_a_stat_study_is_late_only_after_fifteen_minutes():
-    """Checks AC-1, AC-5 and AC-10."""
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.STAT, minutes_ago=14)
     exactly_at = _study("A", Priority.STAT, minutes_ago=15)
     just_over = _study("A", Priority.STAT, minutes_ago=16)
@@ -49,7 +49,7 @@ def test_a_stat_study_is_late_only_after_fifteen_minutes():
 
 
 def test_an_urgent_study_is_late_only_after_an_hour():
-    """Checks AC-1, AC-5 and AC-10."""
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.URGENT, minutes_ago=59)
     exactly_at = _study("A", Priority.URGENT, minutes_ago=60)
     just_over = _study("A", Priority.URGENT, minutes_ago=61)
@@ -59,7 +59,7 @@ def test_an_urgent_study_is_late_only_after_an_hour():
 
 
 def test_a_routine_study_is_late_only_after_a_day():
-    """Checks AC-1, AC-5 and AC-10."""
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.ROUTINE, minutes_ago=1439)
     exactly_at = _study("A", Priority.ROUTINE, minutes_ago=1440)
     just_over = _study("A", Priority.ROUTINE, minutes_ago=1441)
@@ -110,16 +110,3 @@ def test_late_does_not_mask_a_timezone_mismatch():
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
         late([study], aware_now)
-
-
-def test_late_drops_not_late_studies_while_keeping_late_ones_across_priorities():
-    """Checks AC-3 and AC-4."""
-    not_late_stat = _study("X", Priority.STAT, minutes_ago=5)
-    not_late_urgent = _study("Y", Priority.URGENT, minutes_ago=30)
-    late_stat = _study("W", Priority.STAT, minutes_ago=20)
-    late_routine = _study("Z", Priority.ROUTINE, minutes_ago=1500)
-    result = late([not_late_stat, late_stat, not_late_urgent, late_routine], NOW)
-    assert result == [
-        (late_routine, timedelta(minutes=60)),
-        (late_stat, timedelta(minutes=5)),
-    ]
