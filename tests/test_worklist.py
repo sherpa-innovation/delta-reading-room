@@ -167,8 +167,15 @@ def test_ordered_contract_is_unchanged_ac6():
     assert [s.accession for s in ordered([claimed, waiting], NOW)] == ["B"]
 
 
-def test_new_boundary_and_claim_tests_exist_beside_the_originals_ac7():
-    names = set(globals())
+def test_new_tests_were_added_without_weakening_the_protected_ones_ac7():
+    # This can only catch a test being renamed, removed, or gutted down to a body with
+    # no `assert`/`pytest.raises` at all (e.g. replaced with `pass`): it cannot verify
+    # that a protected test's *assertions* still check the right thing, which is the
+    # platform's own enforced `protect_tests` check's job, not something re-derivable
+    # from inside a single pytest test. It lists every one of the five original tests
+    # and all seven scenario tests named in the comment above, not a subset of either.
+    import inspect
+
     original_tests = {
         "test_the_most_urgent_comes_first_then_the_longest_waiting",
         "test_a_claimed_study_leaves_the_list_until_its_claim_times_out",
@@ -176,14 +183,20 @@ def test_new_boundary_and_claim_tests_exist_beside_the_originals_ac7():
         "test_another_radiologists_live_claim_is_refused",
         "test_a_claim_needs_a_radiologist",
     }
-    boundary_and_claim_tests = {
+    scenario_tests = {
         "test_a_stat_study_is_late_only_after_fifteen_minutes",
         "test_an_urgent_study_is_late_only_after_an_hour",
         "test_a_routine_study_is_late_only_after_a_day",
         "test_a_live_claimed_study_can_still_be_late",
+        "test_late_studies_are_sorted_worst_first_then_worklist_order",
+        "test_a_priority_without_a_target_raises",
+        "test_late_does_not_mask_a_timezone_mismatch",
     }
-    assert original_tests <= names
-    assert boundary_and_claim_tests <= names
+    assert original_tests <= set(globals())
+    assert scenario_tests <= set(globals())
+    for name in original_tests | scenario_tests:
+        source = inspect.getsource(globals()[name])
+        assert "assert" in source or "pytest.raises" in source, f"{name} has no assertion left"
 
 
 def test_live_claimed_overdue_study_is_reported_late_ac8():
