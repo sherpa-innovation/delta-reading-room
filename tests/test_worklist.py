@@ -12,17 +12,20 @@ def _study(accession, priority=Priority.ROUTINE, minutes_ago=10, modality="CT", 
 
 
 def test_the_most_urgent_comes_first_then_the_longest_waiting():
+    """Checks AC-6."""
     studies = [_study("A", minutes_ago=50), _study("B", Priority.STAT, minutes_ago=1), _study("C", minutes_ago=90)]
     assert [s.accession for s in ordered(studies, NOW)] == ["B", "C", "A"]
 
 
 def test_a_claimed_study_leaves_the_list_until_its_claim_times_out():
+    """Checks AC-6."""
     held = _study("A", claimed_by="dr-lee", claimed_at=NOW - timedelta(minutes=5))
     stale = _study("B", claimed_by="dr-lee", claimed_at=NOW - CLAIM_TIMEOUT)
     assert [s.accession for s in ordered([held, stale], NOW)] == ["B"]
 
 
 def test_the_list_filters_by_modality():
+    """Checks AC-6."""
     assert [s.accession for s in ordered([_study("A"), _study("B", modality="MR")], NOW, modality="MR")] == ["B"]
 
 
@@ -39,6 +42,7 @@ def test_a_claim_needs_a_radiologist():
 
 
 def test_a_stat_study_is_late_only_after_fifteen_minutes():
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.STAT, minutes_ago=14)
     exactly_at = _study("A", Priority.STAT, minutes_ago=15)
     just_over = _study("A", Priority.STAT, minutes_ago=16)
@@ -48,6 +52,7 @@ def test_a_stat_study_is_late_only_after_fifteen_minutes():
 
 
 def test_an_urgent_study_is_late_only_after_an_hour():
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.URGENT, minutes_ago=59)
     exactly_at = _study("A", Priority.URGENT, minutes_ago=60)
     just_over = _study("A", Priority.URGENT, minutes_ago=61)
@@ -57,6 +62,7 @@ def test_an_urgent_study_is_late_only_after_an_hour():
 
 
 def test_a_routine_study_is_late_only_after_a_day():
+    """Checks AC-1, AC-5, AC-7 and AC-10."""
     just_under = _study("A", Priority.ROUTINE, minutes_ago=1439)
     exactly_at = _study("A", Priority.ROUTINE, minutes_ago=1440)
     just_over = _study("A", Priority.ROUTINE, minutes_ago=1441)
@@ -66,6 +72,7 @@ def test_a_routine_study_is_late_only_after_a_day():
 
 
 def test_a_live_claimed_study_can_still_be_late():
+    """Checks AC-2, AC-3, AC-7 and AC-8."""
     study = _study(
         "A",
         Priority.STAT,
@@ -78,6 +85,7 @@ def test_a_live_claimed_study_can_still_be_late():
 
 
 def test_late_studies_are_sorted_worst_first_then_worklist_order():
+    """Checks AC-4 and AC-11."""
     a = _study("A", Priority.STAT, minutes_ago=20)
     b = _study("B", Priority.URGENT, minutes_ago=65)
     c = _study("C", Priority.STAT, minutes_ago=100)
@@ -92,6 +100,7 @@ def test_late_studies_are_sorted_worst_first_then_worklist_order():
 
 
 def test_a_priority_without_a_target_raises(monkeypatch):
+    """Checks AC-1 and AC-9."""
     monkeypatch.delitem(READING_TARGETS, Priority.URGENT)
     study = _study("A", Priority.URGENT, minutes_ago=90)
     with pytest.raises(ValueError, match="URGENT"):
@@ -99,6 +108,7 @@ def test_a_priority_without_a_target_raises(monkeypatch):
 
 
 def test_late_does_not_mask_a_timezone_mismatch():
+    """Checks AC-12."""
     aware_now = NOW.replace(tzinfo=UTC)
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
