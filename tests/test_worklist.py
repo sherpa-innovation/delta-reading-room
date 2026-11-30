@@ -1,8 +1,8 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from reading_room.worklist import CLAIM_TIMEOUT, Priority, READING_TARGETS, Study, claim, late, ordered
+from reading_room.worklist import CLAIM_TIMEOUT, READING_TARGETS, Priority, Study, claim, late, ordered
 
 NOW = datetime(2026, 11, 27, 9, 0)
 
@@ -96,7 +96,7 @@ def test_priority_without_a_target_raises_value_error_ac1_ac9(monkeypatch):
 
 
 def test_late_does_not_mask_a_timezone_mismatch_ac12():
-    aware_now = NOW.replace(tzinfo=timezone.utc)
+    aware_now = NOW.replace(tzinfo=UTC)
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
         late([study], aware_now)
