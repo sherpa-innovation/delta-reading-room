@@ -81,7 +81,10 @@ def test_late_studies_sorted_worst_first_then_worklist_order_ac4_ac11():
     a = _study("A", Priority.STAT, minutes_ago=20)
     b = _study("B", Priority.URGENT, minutes_ago=65)
     c = _study("C", Priority.STAT, minutes_ago=100)
-    assert late([a, b, c], NOW) == [
+    # b is listed before a here, but a (STAT) must still sort before b (URGENT) in the
+    # result: a sort keyed only on -overdue, relying on input-order stability for ties,
+    # would wrongly keep b before a.
+    assert late([b, a, c], NOW) == [
         (c, timedelta(minutes=85)),
         (a, timedelta(minutes=5)),
         (b, timedelta(minutes=5)),
