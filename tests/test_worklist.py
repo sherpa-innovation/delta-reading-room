@@ -114,3 +114,118 @@ def test_late_does_not_mask_a_timezone_mismatch():
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
         late([study], aware_now)
+
+
+# The tests below each name the single acceptance criterion (AC-n) they verify, in
+# addition to the scenario tests above; none renames, replaces or weakens an existing
+# test, and none changes `ordered()`/`claim()`'s own five tests above.
+
+
+def test_reading_targets_are_fixed_and_exhaustive_ac1():
+    assert READING_TARGETS == {
+        Priority.STAT: timedelta(minutes=15),
+        Priority.URGENT: timedelta(minutes=60),
+        Priority.ROUTINE: timedelta(hours=24),
+    }
+    assert set(READING_TARGETS) == set(Priority)
+
+
+def test_late_ignores_claim_state_ac2():
+    claimed = _study("A", Priority.STAT, minutes_ago=20, claimed_by="dr-lee", claimed_at=NOW - timedelta(minutes=1))
+    unclaimed = _study("B", Priority.STAT, minutes_ago=20)
+    assert claimed.claimed(NOW) is True
+    [(_, claimed_overdue)] = late([claimed], NOW)
+    [(_, unclaimed_overdue)] = late([unclaimed], NOW)
+    assert claimed_overdue == unclaimed_overdue == timedelta(minutes=5)
+
+
+def test_late_takes_the_full_study_list_not_ordereds_output_ac3():
+    claimed = _study("A", Priority.STAT, minutes_ago=20, claimed_by="dr-lee", claimed_at=NOW - timedelta(minutes=1))
+    assert claimed not in ordered([claimed], NOW)
+    assert [study for study, _ in late([claimed], NOW)] == [claimed]
+
+
+def test_late_returns_overdue_tuples_sorted_worst_first_ac4():
+    a = _study("A", Priority.STAT, minutes_ago=20)
+    c = _study("C", Priority.STAT, minutes_ago=100)
+    result = late([a, c], NOW)
+    assert result == [(c, timedelta(minutes=85)), (a, timedelta(minutes=5))]
+    assert all(isinstance(overdue, timedelta) for _, overdue in result)
+
+
+def test_study_exactly_at_its_target_is_not_late_ac5():
+    exactly_at = _study("A", Priority.URGENT, minutes_ago=60)
+    assert late([exactly_at], NOW) == []
+
+
+def test_ordered_contract_is_unchanged_ac6():
+    import inspect
+
+    assert set(inspect.signature(ordered).parameters) == {"studies", "now", "modality"}
+    claimed = _study("A", claimed_by="dr-lee", claimed_at=NOW - timedelta(minutes=1))
+    waiting = _study("B", Priority.STAT, minutes_ago=1)
+    assert [s.accession for s in ordered([claimed, waiting], NOW)] == ["B"]
+
+
+def test_new_boundary_and_claim_tests_exist_beside_the_originals_ac7():
+    names = set(globals())
+    original_tests = {
+        "test_the_most_urgent_comes_first_then_the_longest_waiting",
+        "test_a_claimed_study_leaves_the_list_until_its_claim_times_out",
+        "test_the_list_filters_by_modality",
+        "test_another_radiologists_live_claim_is_refused",
+        "test_a_claim_needs_a_radiologist",
+    }
+    boundary_and_claim_tests = {
+        "test_a_stat_study_is_late_only_after_fifteen_minutes",
+        "test_an_urgent_study_is_late_only_after_an_hour",
+        "test_a_routine_study_is_late_only_after_a_day",
+        "test_a_live_claimed_study_can_still_be_late",
+    }
+    assert original_tests <= names
+    assert boundary_and_claim_tests <= names
+
+
+def test_live_claimed_overdue_study_is_reported_late_ac8():
+    study = _study("A", Priority.STAT, minutes_ago=20, claimed_by="dr-lee", claimed_at=NOW - timedelta(minutes=1))
+    assert study.claimed(NOW) is True
+    assert late([study], NOW) == [(study, timedelta(minutes=5))]
+
+
+def test_unrecognised_priority_raises_value_error_naming_it_ac9(monkeypatch):
+    monkeypatch.delitem(READING_TARGETS, Priority.STAT)
+    study = _study("A", Priority.STAT, minutes_ago=30)
+    with pytest.raises(ValueError, match="STAT"):
+        late([study], NOW)
+
+
+def test_boundary_just_under_at_over_target_for_every_priority_ac10():
+    for priority, target_minutes in (
+        (Priority.STAT, 15),
+        (Priority.URGENT, 60),
+        (Priority.ROUTINE, 1440),
+    ):
+        just_under = _study("A", priority, minutes_ago=target_minutes - 1)
+        exactly_at = _study("A", priority, minutes_ago=target_minutes)
+        just_over = _study("A", priority, minutes_ago=target_minutes + 1)
+        assert late([just_under], NOW) == []
+        assert late([exactly_at], NOW) == []
+        assert late([just_over], NOW) == [(just_over, timedelta(minutes=1))]
+
+
+def test_most_overdue_study_sorts_first_with_worklist_tiebreak_ac11():
+    a = _study("A", Priority.STAT, minutes_ago=20)
+    b = _study("B", Priority.URGENT, minutes_ago=65)
+    c = _study("C", Priority.STAT, minutes_ago=100)
+    assert late([b, a, c], NOW) == [
+        (c, timedelta(minutes=85)),
+        (a, timedelta(minutes=5)),
+        (b, timedelta(minutes=5)),
+    ]
+
+
+def test_timezone_mismatch_type_error_is_not_masked_ac12():
+    aware_now = NOW.replace(tzinfo=UTC)
+    study = _study("A", Priority.STAT, minutes_ago=20)
+    with pytest.raises(TypeError):
+        late([study], aware_now)
