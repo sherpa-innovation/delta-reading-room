@@ -110,3 +110,16 @@ def test_late_does_not_mask_a_timezone_mismatch():
     study = _study("A", Priority.STAT, minutes_ago=20)
     with pytest.raises(TypeError):
         late([study], aware_now)
+
+
+def test_late_drops_not_late_studies_while_keeping_late_ones_across_priorities():
+    """Checks AC-3 and AC-4."""
+    not_late_stat = _study("X", Priority.STAT, minutes_ago=5)
+    not_late_urgent = _study("Y", Priority.URGENT, minutes_ago=30)
+    late_stat = _study("W", Priority.STAT, minutes_ago=20)
+    late_routine = _study("Z", Priority.ROUTINE, minutes_ago=1500)
+    result = late([not_late_stat, late_stat, not_late_urgent, late_routine], NOW)
+    assert result == [
+        (late_routine, timedelta(minutes=60)),
+        (late_stat, timedelta(minutes=5)),
+    ]
