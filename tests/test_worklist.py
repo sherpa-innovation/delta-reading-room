@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from reading_room.worklist import CLAIM_TIMEOUT, READING_TARGETS, Priority, Study, claim, late, ordered
+from reading_room.worklist import CLAIM_TIMEOUT, Priority, READING_TARGETS, Study, claim, late, ordered
 
 NOW = datetime(2026, 11, 27, 9, 0)
 
